@@ -53,12 +53,13 @@ def query_gene(gene, flank, assembly):
 def get_alignments(platform):
     # get bams or crams present in working directory
     if platform == "PacBio":
-        patterns = ["*haplotagged.bam", "*asm*bam"] # we only want bam slices from haplotagged bam and assembled bam
+        patterns = ["**/*haplotagged.bam", "**/*asm*bam"] # we only want bam slices from haplotagged bam and assembled bam
         alignments = []
         for pattern in patterns:
-            alignments.extend(glob.glob(pattern))
+            alignments.extend(glob.glob(pattern,recursive=True))
     else:
         alignments = glob.glob(f"*am")
+    print(alignments)
     return alignments
 
 
@@ -73,16 +74,13 @@ def create_bam_slices(coordinates, alignment, ref, platform, gene=None):
     coordinates_name = coordinates.replace(":", "-")
     if gene:
         coordinates_name = f"{coordinates_name}-{gene}"
-    pysam.view(
-        "-b",
-        alignment,
-        coordinates,
-        "-T",
-        ref,
-        "-o",
-        f"bam_slice/{sample}_{coordinates_name}.bam",
-        catch_stdout=False,
-    )
+    
+    # Dynamically handle arguments for pysam depending on whether ref is defined or not
+    view_args = ["-b", alignment, coordinates, "-o", f"bam_slice/{sample}_{coordinates_name}.bam"]
+    if ref:
+        view_args.extend(["-T", ref])
+
+    pysam.view(*view_args, catch_stdout=False)
     pysam.index(f"bam_slice/{sample}_{coordinates_name}.bam")
 
 
@@ -148,10 +146,13 @@ if __name__ == "__main__":
         coordinates = f"{chr}:{start}-{end}"
 
     wd = os.getcwd()
-    if "srv" in wd:
-        ref = "/srv/shared/data/dccdipg/genomes/GRCh37d5/GRCh37d5.fa"
-    else:
-        ref = "/hpf/largeprojects/ccm_dccforge/dccdipg/Common/genomes/GRCh37d5/GRCh37d5.fa"
+    if assembly == "hg19":
+        if "srv" in wd:
+            ref = "/srv/shared/data/dccdipg/genomes/GRCh37d5/GRCh37d5.fa"
+        else:
+            ref = "/hpf/largeprojects/ccm_dccforge/dccdipg/Common/genomes/GRCh37d5/GRCh37d5.fa"
+    elif assembly == "hg38":
+        ref = None # since you don't need to define ref for BAM files
 
     if not os.path.isdir("bam_slice"):
         os.mkdir("bam_slice")
