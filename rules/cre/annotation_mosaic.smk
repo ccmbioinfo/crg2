@@ -48,9 +48,28 @@ rule fix_dp_mosaic:
         get_wrapper_path("rtg-tools", "vcfsubset")
 
 
+rule fix_ploidy_mosaic:
+    input:
+        vcf="annotated/{p}/vcfanno/{family}-mosaic.coding.vep.vcfanno.wDP.vcf.gz",
+        index="annotated/{p}/vcfanno/{family}-mosaic.coding.vep.vcfanno.wDP.vcf.gz.tbi"
+    output:
+        "annotated/{p}/vcfanno/{family}-mosaic.coding.vep.vcfanno.wDP.ploidy.vcf"
+    threads: 1
+    resources:
+        mem_mb = 20000
+    log:
+        "logs/bcftools/fixploidy/{p}/{family}-mosaic.coding.vep.vcfanno.wDP.ploidy.log"
+    conda:
+        "../../envs/common.yaml"
+    shell:
+        '''
+        bcftools +fixploidy {input.vcf} -- -f 2 -t GT > {output}
+        '''
+        
+
 rule vcf2db_mosaic:
     input:
-        "annotated/{p}/vcfanno/{family}-mosaic.coding.vep.vcfanno.wDP.vcf"
+        "annotated/{p}/vcfanno/{family}-mosaic.coding.vep.vcfanno.wDP.ploidy.vcf"
     output:
          db = "annotated/{p}/{family}-mosaic-gemini.db"
     log:
